@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>地価×駅乗降客数 ダッシュボード（Leaflet検証）</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='3' fill='%232a78d6'/></svg>" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>地価×駅乗降客数 ダッシュボード <span class="muted small">地価公示2026年・乗降客数2024年度</span></h1>
+      <div class="topbar-controls">
+        <span id="perf" class="muted small" title="絞り込み条件を変えてから地図・集計に反映するまでの時間"></span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>絞り込み</h2>
+          <div class="field-row">
+            <label class="field">
+              <span>都道府県</span>
+              <select id="pref"><option value="">全国</option></select>
+            </label>
+            <label class="field">
+              <span>市区町村</span>
+              <select id="muni" disabled><option value="">すべて</option></select>
+            </label>
+          </div>
+          <fieldset class="field uses">
+            <legend>用途</legend>
+            <div id="uses" class="chips"></div>
+          </fieldset>
+          <div class="field-row">
+            <label class="field">
+              <span>価格帯（円/㎡）</span>
+              <select id="priceBand"><option value="">すべて</option></select>
+            </label>
+            <label class="field">
+              <span>最寄り駅までの距離</span>
+              <select id="stationDist">
+                <option value="">すべて</option>
+                <option value="500">500m以内</option>
+                <option value="1000">1km以内</option>
+                <option value="2000">2km以内</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>対前年変動率</span>
+            <select id="chgDir">
+              <option value="">すべて</option>
+              <option value="up">上昇</option>
+              <option value="flat">横ばい（0%）</option>
+              <option value="down">下落</option>
+            </select>
+          </label>
+          <button id="reset" type="button" class="ghost">条件をリセット</button>
+        </section>
+
+        <section class="kpis" aria-label="集計">
+          <div class="kpi"><span class="kpi-label">地点数</span><span id="kpiCount" class="kpi-value">–</span></div>
+          <div class="kpi"><span class="kpi-label">価格の中央値</span><span id="kpiMedian" class="kpi-value">–</span></div>
+          <div class="kpi"><span class="kpi-label">平均変動率</span><span id="kpiChg" class="kpi-value">–</span></div>
+          <div class="kpi"><span class="kpi-label">上昇地点の割合</span><span id="kpiUp" class="kpi-value">–</span></div>
+        </section>
+
+        <section class="panel station-panel">
+          <div class="panel-head">
+            <h2>駅周辺分析</h2>
+            <label class="field-inline">
+              半径
+              <select id="radius">
+                <option value="500">500m</option>
+                <option value="1000" selected>1km</option>
+                <option value="2000">2km</option>
+              </select>
+            </label>
+          </div>
+          <div id="stationBody" class="station-body">
+            <p class="hint">地図上の駅（白い丸）か、散布図の点をクリックすると、駅の乗降客数の推移と、半径内の地価を集計します。</p>
+          </div>
+        </section>
+      </aside>
+
+      <section class="map-wrap">
+        <div id="map"></div>
+        <div class="map-toolbar">
+          <label class="field-inline">
+            塗り分け
+            <select id="choroMetric">
+              <option value="median">価格の中央値</option>
+              <option value="chg">平均変動率</option>
+            </select>
+          </label>
+          <span id="zoomHint" class="zoom-hint" hidden>拡大すると地価の地点を表示</span>
+        </div>
+        <div id="status" class="status" hidden></div>
+      </section>
+
+      <section class="charts">
+        <div class="chart-card">
+          <h3>地価の推移 <span class="muted small">（2016年=100、継続地点の変動率から算出）</span></h3>
+          <div class="chart-box"><canvas id="trendChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>価格帯別の地点数 <span class="muted small">（万円/㎡。棒をクリックで絞り込み）</span></h3>
+          <div class="chart-box"><canvas id="bandChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 id="rankTitle">市区町村 上位10</h3>
+          <div class="chart-box"><canvas id="rankChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 id="scatterTitle">駅の乗降客数と周辺地価</h3>
+          <div class="chart-box"><canvas id="scatterChart"></canvas></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      出典: 「国土数値情報（地価公示データ 2026年、駅別乗降客数データ 2011〜2024年度、行政区域データ 2021年）」（国土交通省）を加工して作成（CC BY 4.0）。
+      市区町村境界は <a href="https://github.com/smartnews-smri/japan-topography" target="_blank" rel="noopener">smartnews-smri/japan-topography</a> の簡略版を利用。
+      背景地図 地理院タイル・OpenStreetMap。<br />
+      注記: 乗降客数は同名かつ300m以内の駅を合算しています（事業者間の乗換客を含みます）。市区町村は2021年1月時点の区割りです（浜松市は再編前の区）。
+      Leaflet の動作検証用で、不動産の評価・判断には使わないでください。
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

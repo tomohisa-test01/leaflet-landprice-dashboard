@@ -1,0 +1,22 @@
+{
+  "name": "leaflet-landprice-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare-data": "node scripts/prepare-data.mjs"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.2",
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^1.5.3",
+    "topojson-client": "^3.1.0"
+  },
+  "devDependencies": {
+    "mapshaper": "^0.8.15",
+    "vite": "^8.4.0"
+  }
+}
